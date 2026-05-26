@@ -1,0 +1,135 @@
+@page "/"
+@page "/products"
+@inject ProductService ProductService
+
+<PageTitle>Товары</PageTitle>
+
+<h1>Товары</h1>
+
+<p>
+    <a class="btn btn-primary" href="products/add">Добавить товар</a>
+</p>
+
+@if (_loading)
+{
+    <p>Загрузка...</p>
+}
+else if (_products.Count == 0)
+{
+    <p>Товаров нет.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Название</th>
+                <th>Описание</th>
+                <th>Цена</th>
+                <th>Количество</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in _products)
+            {
+                <tr>
+                    <td>@item.Name</td>
+                    <td>@item.Description</td>
+                    <td>@item.Price.ToString("N2")</td>
+                    <td>@item.Quantity</td>
+                    <td>
+                        <a class="btn btn-sm btn-secondary" href="products/edit/@item.Id">Изменить</a>
+                        <button class="btn btn-sm btn-danger" @onclick="() => AskDelete(item)">Удалить</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_productToDelete is not null)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal fade show d-block" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Подтверждение</h5>
+                </div>
+                <div class="modal-body">
+                    Удалить товар «@_productToDelete.Name»?
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CancelDelete">Отмена</button>
+                    <button class="btn btn-danger" @onclick="ConfirmDelete">Удалить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <div class="alert alert-danger mt-3">@_error</div>
+}
+
+@code {
+    private List<Product> _products = new();
+    private bool _loading = true;
+    private Product? _productToDelete;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProductsAsync();
+    }
+
+    private async Task LoadProductsAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _products = await ProductService.GetProductsAsync();
+        }
+        catch
+        {
+            _error = "Не удалось загрузить список товаров.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void AskDelete(Product product)
+    {
+        _productToDelete = product;
+    }
+
+    private void CancelDelete()
+    {
+        _productToDelete = null;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        if (_productToDelete is null)
+        {
+            return;
+        }
+
+        _error = null;
+        var response = await ProductService.DeleteProductAsync(_productToDelete.Id);
+        if (response.IsSuccessStatusCode)
+        {
+            _productToDelete = null;
+            await LoadProductsAsync();
+        }
+        else
+        {
+            _error = "Не удалось удалить товар.";
+        }
+    }
+}
